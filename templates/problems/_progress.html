@@ -1,0 +1,5 @@
+<div class="progress" data-progress data-done="{{ progress.done }}" data-total="{{ progress.total }}">
+  <p><span data-progress-done>{{ progress.done }}</span> of {{ progress.total }} {{ label }}
+    (<span data-progress-percent>{{ progress.percent }}</span>%)</p>
+  <progress max="100" value="{{ progress.percent }}"></progress>
+</div>

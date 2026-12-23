@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Questions · DSA Tracker{% endblock %}
+{% block content %}
+<h1>Questions</h1>
+{% include "problems/_progress.html" with label="questions solved" %}
+
+<details class="card"{% if form.errors %} open{% endif %}>
+  <summary>Add a question</summary>
+  <form method="post" action="{% url 'questions' %}">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button>Add question</button>
+  </form>
+</details>
+
+<form method="get" class="inline">
+  <label for="filter">Show topic</label>
+  <select id="filter" name="topic" data-autosubmit>
+    <option value="">All topics</option>
+    {% for topic in topics %}
+    <option value="{{ topic.pk }}"{% if selected_topic == topic.pk|stringformat:"d" %} selected{% endif %}>{{ topic.name }}</option>
+    {% endfor %}
+  </select>
+  <noscript><button>Filter</button></noscript>
+</form>
+
+<ul class="list">
+  {% for question in questions %}
+  <li class="card{% if question.done %} done{% endif %}">
+    <form method="post" action="{% url 'toggle_question' question.pk %}" data-toggle>
+      {% csrf_token %}
+      <input type="hidden" name="done" value="{{ question.done|yesno:'false,true' }}">
+      <button class="check" aria-pressed="{{ question.done|yesno:'true,false' }}" aria-label="Solved: {{ question.title }}"></button>
+    </form>
+    <div class="grow">
+      {% if question.url %}
+      <a class="title" href="{{ question.url }}" target="_blank" rel="noopener noreferrer">{{ question.title }}</a>
+      {% else %}
+      <span class="title">{{ question.title }}</span>
+      {% endif %}
+      <span class="muted">
+        <span class="badge {{ question.difficulty }}">{{ question.get_difficulty_display }}</span>
+        {{ question.topic.name|default:"No topic" }}
+      </span>
+      {% if question.notes %}<p class="notes">{{ question.notes|linebreaksbr }}</p>{% endif %}
+    </div>
+    <a href="{% url 'edit_question' question.pk %}">Edit</a>
+    <form method="post" action="{% url 'delete_question' question.pk %}" data-confirm="Delete this question?">
+      {% csrf_token %}
+      <button class="link danger">Delete</button>
+    </form>
+  </li>
+  {% empty %}
+  <li class="muted">No questions here yet.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

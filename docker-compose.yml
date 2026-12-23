@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:17
+    container_name: dsa_tracker_db
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
+    ports:
+      - "5433:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    container_name: dsa_tracker_web
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Inside the compose network the database is "db" on its own port.
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+    ports:
+      # Local machine only: this is the development server with DEBUG on.
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

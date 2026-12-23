@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Topics · DSA Tracker{% endblock %}
+{% block content %}
+<h1>Topics</h1>
+{% include "problems/_progress.html" with label="topics completed" %}
+
+<form method="post" class="card inline">
+  {% csrf_token %}
+  {{ form.name }}
+  <button>Add topic</button>
+  {{ form.name.errors }}
+</form>
+
+<ul class="list">
+  {% for topic in topics %}
+  <li class="card{% if topic.done %} done{% endif %}">
+    <form method="post" action="{% url 'toggle_topic' topic.pk %}" data-toggle>
+      {% csrf_token %}
+      <input type="hidden" name="done" value="{{ topic.done|yesno:'false,true' }}">
+      <button class="check" aria-pressed="{{ topic.done|yesno:'true,false' }}" aria-label="Completed: {{ topic.name }}"></button>
+    </form>
+    <div class="grow">
+      <span class="title">{{ topic.name }}</span>
+      <a class="muted" href="{% url 'questions' %}?topic={{ topic.pk }}">
+        {{ topic.solved_count }}/{{ topic.question_count }} questions solved
+      </a>
+    </div>
+    <a href="{% url 'edit_topic' topic.pk %}">Edit</a>
+    <form method="post" action="{% url 'delete_topic' topic.pk %}" data-confirm="Delete this topic? Its questions are kept.">
+      {% csrf_token %}
+      <button class="link danger">Delete</button>
+    </form>
+  </li>
+  {% empty %}
+  <li class="muted">No topics yet. Add your first one above.</li>
+  {% endfor %}
+</ul>
+{% endblock %}
