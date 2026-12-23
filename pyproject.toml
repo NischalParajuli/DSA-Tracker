@@ -11,7 +11,9 @@ dependencies = [
     "django>=6.1.4",
     "djangorestframework>=3.18.3",
     "drf-spectacular>=0.30.0",
+    "markdown-it-py[linkify]>=4.4.0",
     "psycopg[binary]>=3.3.10",
+    "pygments>=2.21.1",
     "python-dotenv>=1.2.4",
 ]
 

@@ -1,0 +1,4 @@
+<form method="post" action="{{ item.get_absolute_url }}reviewed/">
+  {% csrf_token %}
+  <button class="secondary">✓ Reviewed</button>
+</form>

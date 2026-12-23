@@ -1,30 +1,59 @@
 {% extends "base.html" %}
+{% load markup %}
 {% block title %}{{ topic.name }} · DSA Tracker{% endblock %}
 {% block content %}
-<p><a href="{% url 'topics' %}">← All topics</a> · <a href="{% url 'edit_topic' topic.pk %}">Rename or edit</a></p>
-<h1>{{ topic.name }}{% if topic.done %} ✓{% endif %}</h1>
+<p><a href="{% url 'topics' %}">← All topics</a>{% if user.is_staff %} · <a href="{% url 'edit_topic' topic.pk %}">Rename or edit</a>{% endif %}</p>
+<h1>{{ topic.name }}{% if mine.done %} ✓{% endif %}</h1>
 <div class="row" data-item>
   {% url 'toggle_topic' topic.pk as toggle_url %}
-  {% include "problems/_flags.html" with item=topic %}
-  {% if topic.revision_date %}<span class="revision-date{% if topic.revision_due %} due{% endif %}">Revise {{ topic.revision_date|date:"j M Y" }}</span>{% endif %}
-  <a href="{% url 'edit_topic' topic.pk %}">Set revision date</a>
+  {% include "problems/_flags.html" with item=mine %}
+  {% include "problems/_revision.html" with item=mine %}
+  <form method="post" action="{% url 'topic_revision' topic.pk %}" class="row-inline">
+    {% csrf_token %}
+    <label class="muted" for="{{ revision_form.revision_date.id_for_label }}">Revise on</label>
+    {{ revision_form.revision_date }}
+    <button class="secondary">Set</button>
+  </form>
 </div>
 
-<section class="card">
-  <h2>Description and learning material</h2>
-  {% if topic.description %}
-  <div class="material">{{ topic.description|urlize }}</div>
+<section class="book" id="reader" aria-label="Learning material">
+  {% if page %}
+  {% if pages|length > 1 %}
+  <details class="contents">
+    <summary>Contents</summary>
+    <ol>
+      {% for entry in pages %}
+      <li><a href="?page={{ forloop.counter }}#reader"{% if forloop.counter == number %} aria-current="page"{% endif %}>{{ entry.title|default:"Continued" }}</a></li>
+      {% endfor %}
+    </ol>
+  </details>
   {% endif %}
+  <article class="markdown leaf">{{ page.html }}</article>
+  <nav class="turner" aria-label="Pages">
+    {% if number > 1 %}<a href="?page={{ number|add:-1 }}#reader" data-key="ArrowLeft" rel="prev">← Previous</a>{% else %}<span></span>{% endif %}
+    <span class="muted">Page {{ number }} of {{ pages|length }}</span>
+    {% if number < pages|length %}<a href="?page={{ number|add:1 }}#reader" data-key="ArrowRight" rel="next">Next →</a>{% else %}<span></span>{% endif %}
+  </nav>
+  <progress max="{{ pages|length }}" value="{{ number }}" aria-label="Reading position"></progress>
+  {% else %}
+  <p class="muted">No material yet.</p>
+  {% endif %}
+</section>
+
+{% if user.is_staff %}
+<section class="card">
   <details{% if not topic.description or form.errors %} open{% endif %}>
     <summary>{% if topic.description %}Edit material{% else %}Add material{% endif %}</summary>
     <form method="post" data-unsaved>
       {% csrf_token %}
+      <p class="muted">Markdown works. Each <code>#</code> or <code>##</code> heading starts a new page, and so does a <code>---</code> line with a blank line above it. Put code between <code>```python</code> and <code>```</code> lines.</p>
       {{ form.description }}
       {{ form.description.errors }}
       <button>Save material</button>
     </form>
   </details>
 </section>
+{% endif %}
 
 <h2>Questions</h2>
 {% include "problems/_progress.html" with label="questions solved" %}

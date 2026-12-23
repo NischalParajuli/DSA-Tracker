@@ -11,16 +11,22 @@ document.querySelectorAll("form[data-toggle]").forEach((form) => {
         headers: { "X-Requested-With": "fetch" },
       });
       if (!response.ok || response.redirected) throw new Error("Save failed");
-      const { value } = await response.json();
+      const { value, revision_date: revisionDate } = await response.json();
       button.setAttribute("aria-pressed", value);
       form.elements.value.value = !value;
       const item = form.closest("[data-item]");
       if (form.dataset.toggle === "done") {
         item.classList.toggle("done", value);
         updateProgress(value ? 1 : -1);
-      } else if (form.dataset.toggle === "needs_revision" && !value) {
-        // Unmarking also clears the date on the server.
-        item.querySelector(".revision-date")?.remove();
+      } else if (form.dataset.toggle === "needs_revision") {
+        // The server picks or clears the date; show what it decided.
+        const slot = item.querySelector("[data-revision]");
+        if (slot) {
+          const label = document.createElement("span");
+          label.className = "revision-date";
+          label.textContent = revisionDate ? `Revise ${revisionDate}` : "";
+          slot.replaceChildren(label);
+        }
       }
     } catch {
       // Session expired or server unreachable: reload to show the real state.
@@ -57,4 +63,11 @@ document.querySelectorAll("form[data-unsaved]").forEach((form) => {
 });
 window.addEventListener("beforeunload", (event) => {
   if (unsaved) event.preventDefault();
+});
+
+// Turn book pages with the arrow keys, unless the user is typing.
+document.addEventListener("keydown", (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.target.closest("input, textarea, select, pre")) return;
+  document.querySelector(`[data-key="${event.key}"]`)?.click();
 });

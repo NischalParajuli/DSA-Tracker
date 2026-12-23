@@ -1,19 +1,23 @@
 from datetime import timedelta
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Question, Topic
+from .importer import COMMON_TOPICS
+from .models import Question, Topic, TopicProgress
+from .reader import paginate
+from .templatetags.markup import markdown
 
 
 class TrackerTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user("alice", password="s3cure-pass-123")
         self.other = User.objects.create_user("bob", password="s3cure-pass-123")
-        self.topic = Topic.objects.create(user=self.user, name="Arrays")
-        self.foreign = Topic.objects.create(user=self.other, name="Graphs")
+        self.topic = Topic.objects.create(name="Arrays")
+        self.foreign = Topic.objects.create(name="Graphs")
 
     def test_pages_require_login(self):
         for name in ["topics", "questions"]:
@@ -28,36 +32,71 @@ class TrackerTests(TestCase):
         })
         self.assertRedirects(response, reverse("topics"))
 
+    def make_staff(self):
+        self.user.is_staff = True
+        self.user.save()
+
     def test_add_topic_and_reject_duplicate(self):
+        self.make_staff()
         self.client.force_login(self.user)
         self.client.post(reverse("topics"), {"name": "Trees"})
         response = self.client.post(reverse("topics"), {"name": "trees"})
-        self.assertContains(response, "You already have this topic.")
-        self.assertEqual(Topic.objects.filter(user=self.user, name__iexact="trees").count(), 1)
+        self.assertContains(response, "This topic already exists.")
+        self.assertEqual(Topic.objects.filter(name__iexact="trees").count(), 1)
 
     def test_toggle(self):
         self.client.force_login(self.user)
         url = reverse("toggle_topic", args=[self.topic.pk])
         response = self.client.post(url, {"value": "true"}, headers={"x-requested-with": "fetch"})
-        self.assertEqual(response.json(), {"value": True})
-        self.topic.refresh_from_db()
-        self.assertIsNotNone(self.topic.completed_at)
+        self.assertEqual(response.json(), {"value": True, "revision_date": ""})
+        self.assertIsNotNone(self.topic.progress_for(self.user).completed_at)
+        # Ticking a shared topic is private to the person who ticked it.
+        self.assertFalse(self.topic.progress_for(self.other).done)
         self.client.post(url, {"value": "false"})
-        self.topic.refresh_from_db()
-        self.assertFalse(self.topic.done)
-        self.assertIsNone(self.topic.completed_at)
+        self.assertFalse(self.topic.progress_for(self.user).done)
+        self.assertIsNone(self.topic.progress_for(self.user).completed_at)
 
     def test_cannot_touch_other_users_items(self):
+        theirs = Question.objects.create(user=self.other, title="Theirs")
         self.client.force_login(self.user)
-        for name in ["toggle_topic", "delete_topic"]:
-            response = self.client.post(reverse(name, args=[self.foreign.pk]), {"value": "true"})
+        for name in ["toggle_question", "delete_question", "edit_question"]:
+            response = self.client.post(reverse(name, args=[theirs.pk]), {"value": "true"})
             self.assertEqual(response.status_code, 404)
+
+    def test_normal_users_can_read_but_not_change_topics(self):
+        self.client.force_login(self.user)
+        page = self.client.get(reverse("topics"))
+        self.assertContains(page, "Arrays")
+        self.assertNotContains(page, "Add topic")
+        self.assertNotContains(page, reverse("delete_topic", args=[self.topic.pk]))
+        detail = reverse("topic_detail", args=[self.topic.pk])
+        self.assertNotContains(self.client.get(detail), "Save material")
+        for url, data in [
+            (reverse("topics"), {"name": "Mine"}),
+            (detail, {"description": "changed"}),
+            (reverse("edit_topic", args=[self.topic.pk]), {"name": "Mine"}),
+            (reverse("delete_topic", args=[self.topic.pk]), {}),
+            (reverse("import"), {"action": "topics"}),
+        ]:
+            self.assertEqual(self.client.post(url, data).status_code, 403, url)
+        self.topic.refresh_from_db()
+        self.assertEqual((self.topic.name, self.topic.description), ("Arrays", ""))
+        self.assertEqual(Topic.objects.count(), 2)
+
+    def test_normal_users_can_add_questions_to_topics(self):
+        self.client.force_login(self.user)
         self.client.post(reverse("questions"), {
-            "title": "Sneaky", "topics": [self.foreign.pk], "difficulty": "easy",
+            "title": "Mine", "topics": [self.topic.pk], "difficulty": "easy",
         })
-        self.assertFalse(Question.objects.exists())
+        self.assertEqual(Question.objects.get().user, self.user)
+        # Others see the topic, but not this question.
+        self.client.force_login(self.other)
+        page = self.client.get(reverse("topic_detail", args=[self.topic.pk]))
+        self.assertNotContains(page, "Mine")
+        self.assertEqual(page.context["progress"]["total"], 0)
 
     def test_edit(self):
+        self.make_staff()
         self.client.force_login(self.user)
         url = reverse("edit_topic", args=[self.topic.pk])
         self.assertContains(self.client.get(url), "Arrays")
@@ -65,8 +104,8 @@ class TrackerTests(TestCase):
         self.assertRedirects(
             self.client.post(url, {"name": "ARRAYS"}), reverse("topic_detail", args=[self.topic.pk])
         )
-        Topic.objects.create(user=self.user, name="Trees")
-        self.assertContains(self.client.post(url, {"name": "trees"}), "You already have this topic.")
+        Topic.objects.create(name="Trees")
+        self.assertContains(self.client.post(url, {"name": "trees"}), "This topic already exists.")
         self.topic.refresh_from_db()
         self.assertEqual(self.topic.name, "ARRAYS")
 
@@ -76,11 +115,6 @@ class TrackerTests(TestCase):
         })
         question.refresh_from_db()
         self.assertEqual((question.title, list(question.topics.all())), ("3Sum", [self.topic]))
-
-    def test_cannot_edit_other_users_items(self):
-        self.client.force_login(self.user)
-        url = reverse("edit_topic", args=[self.foreign.pk])
-        self.assertEqual(self.client.post(url, {"name": "Mine"}).status_code, 404)
 
     def test_add_and_filter_questions(self):
         self.client.force_login(self.user)
@@ -95,7 +129,7 @@ class ApiTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user("alice", password="s3cure-pass-123")
         other = User.objects.create_user("bob", password="s3cure-pass-123")
-        self.foreign = Topic.objects.create(user=other, name="Graphs")
+        self.foreign = Topic.objects.create(name="Graphs")
 
     def test_requires_login(self):
         self.assertEqual(self.client.get("/api/topics/").status_code, 403)
@@ -108,30 +142,46 @@ class ApiTests(TestCase):
         self.assertContains(self.client.get(reverse("schema")), "/api/topics/")
 
     def test_crud_and_completion(self):
+        self.user.is_staff = True
+        self.user.save()
         self.client.force_login(self.user)
         response = self.client.post("/api/topics/", {"name": "Trees"})
         self.assertEqual(response.status_code, 201)
         self.assertEqual(self.client.post("/api/topics/", {"name": "trees"}).status_code, 400)
         url = f"/api/topics/{response.json()['id']}/"
-        patch = lambda done: self.client.patch(url, {"done": done}, content_type="application/json").json()
-        self.assertIsNotNone(patch(True)["completed_at"])
-        self.assertIsNone(patch(False)["completed_at"])
         self.assertEqual(self.client.delete(url).status_code, 204)
 
-    def test_isolated_between_users(self):
+    def test_normal_user_reads_topics_and_tracks_progress(self):
         self.client.force_login(self.user)
-        self.assertEqual(self.client.get("/api/topics/").json(), [])
-        self.assertEqual(self.client.delete(f"/api/topics/{self.foreign.pk}/").status_code, 404)
-        response = self.client.post("/api/questions/", {"title": "x", "topics": [self.foreign.pk]})
-        self.assertEqual(response.status_code, 400)
+        url = f"/api/topics/{self.foreign.pk}/"
+        self.assertEqual(self.client.get("/api/topics/").json()[0]["name"], "Graphs")
+        self.assertEqual(self.client.post("/api/topics/", {"name": "x"}).status_code, 403)
+        self.assertEqual(self.client.delete(url).status_code, 403)
+        patch = self.client.patch(url, {"name": "x"}, content_type="application/json")
+        self.assertEqual(patch.status_code, 403)
+        patch = lambda data: self.client.patch(
+            url + "progress/", data, content_type="application/json"
+        ).json()
+        self.assertIsNotNone(patch({"done": True})["completed_at"])
+        self.assertTrue(self.client.get(url).json()["my_progress"]["done"])
+        self.assertIsNone(patch({"done": False})["completed_at"])
+        self.assertEqual(self.client.post(url + "reviewed/").status_code, 400)
+        patch({"needs_revision": True})
+        self.assertEqual(self.client.post(url + "reviewed/").json()["review_count"], 1)
 
+    def test_questions_are_private(self):
+        Question.objects.create(user=User.objects.get(username="bob"), title="Theirs")
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get("/api/questions/").json(), [])
 
 class StudyFeatureTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user("alice", password="s3cure-pass-123")
+        self.user.is_staff = True
+        self.user.save()
         self.client.force_login(self.user)
-        self.arrays = Topic.objects.create(user=self.user, name="Arrays")
-        self.hashing = Topic.objects.create(user=self.user, name="Hashing")
+        self.arrays = Topic.objects.create(name="Arrays")
+        self.hashing = Topic.objects.create(name="Hashing")
 
     def add(self, **data):
         response = self.client.post(reverse("questions"), {"difficulty": "easy", **data})
@@ -213,27 +263,159 @@ class StudyFeatureTests(TestCase):
         self.assertIsNone(patched.json()["revision_date"])
         self.assertEqual(patched.json()["tags"], ["blind75"])
 
-    def test_cannot_see_other_users_pages(self):
+    def test_cannot_see_other_users_questions(self):
         other = User.objects.create_user("bob", password="s3cure-pass-123")
-        topic = Topic.objects.create(user=other, name="Graphs")
         question = Question.objects.create(user=other, title="Secret")
-        for url in [
-            reverse("topic_detail", args=[topic.pk]),
-            reverse("question_detail", args=[question.pk]),
-        ]:
-            self.assertEqual(self.client.get(url).status_code, 404)
+        url = reverse("question_detail", args=[question.pk])
+        self.assertEqual(self.client.get(url).status_code, 404)
         self.assertEqual(self.titles(), [])
 
     def test_topic_marks_and_revision(self):
         url = reverse("toggle_topic", args=[self.arrays.pk])
         for field in ["important", "needs_revision"]:
             self.client.post(url, {"field": field, "value": "true"})
-        self.arrays.refresh_from_db()
-        self.assertTrue(self.arrays.important and self.arrays.needs_revision)
+        mine = self.arrays.progress_for(self.user)
+        self.assertTrue(mine.important and mine.needs_revision)
         shown = self.client.get(reverse("topics"), {"show": "important"}).context["topics"]
         self.assertEqual(list(shown), [self.arrays])
-        self.client.post(reverse("edit_topic", args=[self.hashing.pk]), {
-            "name": "Hashing", "revision_date": "2020-01-01",
-        })
+        self.client.post(
+            reverse("topic_revision", args=[self.hashing.pk]), {"revision_date": "2020-01-01"}
+        )
         due = self.client.get(reverse("progress")).context["due"]
-        self.assertEqual(due, [self.hashing])
+        self.assertEqual([str(item) for item in due], ["Hashing"])
+
+    def test_progress_week_and_message(self):
+        url = reverse("progress")
+        self.assertContains(self.client.get(url), "A fresh start")
+        self.add(title="Two Sum").set_done(True)
+        self.add(title="3Sum")
+        context = self.client.get(url).context
+        self.assertEqual(context["week_total"], 1)
+        self.assertEqual(context["week"][-1]["count"], 1)
+        self.assertIn("halfway", context["message"])
+
+
+class RevisionLoopTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("alice", password="s3cure-pass-123")
+        self.client.force_login(self.user)
+        self.question = Question.objects.create(user=self.user, title="Two Sum")
+
+    def days_ahead(self):
+        self.question.refresh_from_db()
+        return (self.question.revision_date - timezone.localdate()).days
+
+    def make_due(self):
+        Question.objects.filter(pk=self.question.pk).update(revision_date=timezone.localdate())
+
+    def test_gaps_grow_and_unmarking_resets(self):
+        self.question.set_flag("needs_revision", True)
+        self.assertEqual(self.days_ahead(), 1)
+        url = reverse("reviewed_question", args=[self.question.pk])
+        for expected in [3, 7, 21, 21]:
+            self.make_due()
+            self.assertContains(self.client.get(reverse("today")), "Two Sum")
+            self.client.post(url)
+            self.assertEqual(self.days_ahead(), expected)
+        self.question.set_flag("needs_revision", False)
+        self.question.refresh_from_db()
+        self.assertEqual((self.question.revision_date, self.question.review_count), (None, 0))
+        self.assertEqual(self.client.post(url).status_code, 404)
+
+    def test_api_reviewed(self):
+        url = f"/api/questions/{self.question.pk}/reviewed/"
+        self.assertEqual(self.client.post(url).status_code, 400)
+        self.question.set_flag("needs_revision", True)
+        self.assertEqual(self.client.post(url).json()["review_count"], 1)
+
+    def test_cannot_review_other_users_marks(self):
+        other = User.objects.create_user("bob", password="s3cure-pass-123")
+        topic = Topic.objects.create(name="Graphs")
+        TopicProgress.objects.create(user=other, topic=topic, needs_revision=True)
+        response = self.client.post(reverse("reviewed_topic", args=[topic.pk]))
+        self.assertEqual(response.status_code, 404)
+
+
+class MarkdownTests(SimpleTestCase):
+    def test_code_is_highlighted(self):
+        html = markdown("```python\ndef f():\n    pass\n```")
+        self.assertIn('class="highlight"', html)
+        self.assertIn('<span class="k">def</span>', html)
+
+    def test_unsafe_input_is_neutralised(self):
+        html = markdown("<script>alert(1)</script>\n\n[x](javascript:alert(1))\n\n```<img>\n<b>\n```")
+        for bad in ["<script", "<img", "<b>", 'href="javascript']:
+            self.assertNotIn(bad, html)
+
+
+class ImportTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("alice", password="s3cure-pass-123")
+        self.user.is_staff = True
+        self.user.save()
+        self.client.force_login(self.user)
+
+    def test_normal_user_import_cannot_create_topics(self):
+        self.user.is_staff = False
+        self.user.save()
+        Topic.objects.create(name="Arrays")
+        result = self.upload("title,topics\nOk,arrays\nNo,Brand New\n")
+        self.assertIn("Added 1 question, skipped 0 already there.", result)
+        self.assertIn("no topic called", result[1])
+        self.assertEqual(Topic.objects.count(), 1)
+
+    def upload(self, text):
+        file = SimpleUploadedFile("q.csv", text.encode("utf-8-sig"), content_type="text/csv")
+        response = self.client.post(reverse("import"), {"action": "csv", "file": file}, follow=True)
+        return [str(m) for m in response.context["messages"]]
+
+    def test_common_topics_skip_existing(self):
+        Topic.objects.create(name="arrays")
+        for _ in range(2):
+            self.client.post(reverse("import"), {"action": "topics"})
+        self.assertEqual(Topic.objects.count(), len(COMMON_TOPICS))
+
+    def test_csv(self):
+        text = (
+            "Title,Difficulty,Topics,Tags\n"
+            "Two Sum,Easy,Arrays;Hashing,Blind75\n"
+            "two sum,easy,,\n"
+            "Broken,impossible,Nowhere,\n"
+        )
+        result = self.upload(text)
+        self.assertIn("Added 1 question, skipped 1 already there.", result)
+        self.assertTrue(result[1].startswith("Row 4:"))
+        question = Question.objects.get()
+        self.assertEqual(sorted(t.name for t in question.topics.all()), ["Arrays", "Hashing"])
+        self.assertEqual([t.name for t in question.tags.all()], ["blind75"])
+        self.assertFalse(Topic.objects.filter(name="Nowhere").exists())
+
+    def test_bad_file(self):
+        self.assertIn("title", self.upload("name\nx\n")[0])
+        self.assertFalse(Question.objects.exists())
+
+
+class ReaderTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("alice", password="s3cure-pass-123")
+        self.client.force_login(self.user)
+
+    def test_headings_and_rules_start_pages(self):
+        pages = paginate("# One\ntext\n\n## Two\nmore\n\n---\n\nlast <b>")
+        self.assertEqual([p["title"] for p in pages], ["One", "Two", ""])
+        self.assertIn("&lt;b&gt;", pages[2]["html"])
+
+    def test_long_text_is_split_but_code_is_not(self):
+        pages = paginate("A sentence here. " * 500)
+        self.assertGreater(len(pages), 3)
+        self.assertEqual(sum(p["html"].count("A sentence here.") for p in pages), 500)
+        self.assertEqual(len(paginate("```python\n" + "x = 1\n" * 1000 + "```")), 1)
+        self.assertEqual(paginate(""), [])
+
+    def test_reading_position_is_remembered(self):
+        topic = Topic.objects.create(name="Arrays", description="# A\none\n\n# B\ntwo")
+        url = reverse("topic_detail", args=[topic.pk])
+        self.assertContains(self.client.get(url), "Page 1 of 2")
+        self.assertContains(self.client.get(url, {"page": 2}), "Page 2 of 2")
+        self.assertContains(self.client.get(url), "Page 2 of 2")
+        self.assertContains(self.client.get(url, {"page": 99}), "Page 2 of 2")

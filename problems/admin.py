@@ -1,11 +1,17 @@
 from django.contrib import admin
 
-from .models import Question, Tag, Topic
+from .models import Question, Tag, Topic, TopicProgress
 
 
 @admin.register(Topic)
 class TopicAdmin(admin.ModelAdmin):
-    list_display = ["name", "user", "done", "important", "revision_date"]
+    list_display = ["name", "created_at"]
+    search_fields = ["name"]
+
+
+@admin.register(TopicProgress)
+class TopicProgressAdmin(admin.ModelAdmin):
+    list_display = ["topic", "user", "done", "important", "revision_date"]
 
 
 @admin.register(Question)

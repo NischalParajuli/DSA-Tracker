@@ -4,12 +4,14 @@
 <h1>Topics</h1>
 {% include "problems/_progress.html" with label="topics completed" %}
 
+{% if user.is_staff %}
 <form method="post" action="{% url 'topics' %}" class="card inline">
   {% csrf_token %}
   {{ form.name }}
   <button>Add topic</button>
   {{ form.name.errors }}
 </form>
+{% endif %}
 
 <nav class="chips" aria-label="Show topics">
   <a href="{% url 'topics' %}"{% if not show %} aria-current="page"{% endif %}>All</a>
@@ -19,12 +21,12 @@
 
 <ul class="list grid">
   {% for topic in topics %}
-  <li data-item class="card{% if topic.done %} done{% endif %}">
+  <li data-item class="card{% if topic.mine.done %} done{% endif %}">
     <form method="post" action="{% url 'toggle_topic' topic.pk %}" data-toggle="done">
       {% csrf_token %}
       <input type="hidden" name="field" value="done">
-      <input type="hidden" name="value" value="{{ topic.done|yesno:'false,true' }}">
-      <button class="check" aria-pressed="{{ topic.done|yesno:'true,false' }}" aria-label="Completed: {{ topic.name }}"></button>
+      <input type="hidden" name="value" value="{{ topic.mine.done|yesno:'false,true' }}">
+      <button class="check" aria-pressed="{{ topic.mine.done|yesno:'true,false' }}" aria-label="Completed: {{ topic.name }}"></button>
     </form>
     <div class="grow">
       <a class="title" href="{% url 'topic_detail' topic.pk %}">{{ topic.name }}</a>
@@ -33,18 +35,20 @@
       </a>
       <div class="row">
         {% url 'toggle_topic' topic.pk as toggle_url %}
-        {% include "problems/_flags.html" with item=topic %}
-        {% if topic.revision_date %}<span class="revision-date{% if topic.revision_due %} due{% endif %}">Revise {{ topic.revision_date|date:"j M Y" }}</span>{% endif %}
+        {% include "problems/_flags.html" with item=topic.mine %}
+        {% include "problems/_revision.html" with item=topic.mine %}
       </div>
     </div>
+    {% if user.is_staff %}
     <a href="{% url 'edit_topic' topic.pk %}">Edit</a>
     <form method="post" action="{% url 'delete_topic' topic.pk %}" data-confirm="Delete this topic? Its questions are kept.">
       {% csrf_token %}
       <button class="link danger">Delete</button>
     </form>
+    {% endif %}
   </li>
   {% empty %}
-  <li class="muted">{% if show %}No topics marked this way.{% else %}No topics yet. Add your first one above.{% endif %}</li>
+  <li class="muted">{% if show %}No topics marked this way.{% elif user.is_staff %}No topics yet. Add your first one above.{% else %}No topics yet. An admin will add them.{% endif %}</li>
   {% endfor %}
 </ul>
 {% endblock %}

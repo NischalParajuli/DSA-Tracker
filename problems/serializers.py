@@ -1,8 +1,9 @@
 from django.db import transaction
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from .models import Question, Tag, Topic, clean_tag_names
+from .models import Question, Tag, Topic, TopicProgress, clean_tag_names
 
 
 class TrackableSerializer(serializers.ModelSerializer):
@@ -21,32 +22,37 @@ class TrackableSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class TopicSerializer(TrackableSerializer):
+class TopicProgressSerializer(TrackableSerializer):
+    class Meta:
+        model = TopicProgress
+        fields = [
+            "done", "important", "needs_revision", "revision_date",
+            "review_count", "completed_at",
+        ]
+        read_only_fields = ["review_count", "completed_at"]
+
+
+class TopicSerializer(serializers.ModelSerializer):
+    """A shared topic. "my_progress" holds the current user's marks."""
+
+    my_progress = serializers.SerializerMethodField()
+
     class Meta:
         model = Topic
-        fields = [
-            "id", "name", "description", "important", "needs_revision", "revision_date",
-            "done", "completed_at", "created_at",
-        ]
-        read_only_fields = ["completed_at", "created_at"]
+        fields = ["id", "name", "description", "created_at", "my_progress"]
+        read_only_fields = ["created_at"]
+
+    @extend_schema_field(TopicProgressSerializer)
+    def get_my_progress(self, topic):
+        return TopicProgressSerializer(topic.progress_for(self.context["request"].user)).data
 
     def validate_name(self, name):
-        others = Topic.objects.filter(user=self.context["request"].user, name__iexact=name)
+        others = Topic.objects.filter(name__iexact=name)
         if self.instance:
             others = others.exclude(pk=self.instance.pk)
         if others.exists():
-            raise serializers.ValidationError("You already have this topic.")
+            raise serializers.ValidationError("This topic already exists.")
         return name
-
-
-class OwnTopicField(serializers.PrimaryKeyRelatedField):
-    """Accepts only the current user's topics."""
-
-    def get_queryset(self):
-        request = self.context.get("request")
-        if request is None or not request.user.is_authenticated:
-            return Topic.objects.none()
-        return Topic.objects.filter(user=request.user)
 
 
 class TagNamesField(serializers.ListField):
@@ -57,7 +63,9 @@ class TagNamesField(serializers.ListField):
 
 
 class QuestionSerializer(TrackableSerializer):
-    topics = OwnTopicField(many=True, required=False)
+    topics = serializers.PrimaryKeyRelatedField(
+        many=True, required=False, queryset=Topic.objects.all()
+    )
     tags = TagNamesField(required=False)
 
     class Meta:
@@ -65,9 +73,9 @@ class QuestionSerializer(TrackableSerializer):
         fields = [
             "id", "title", "topics", "tags", "difficulty", "url", "notes", "answer",
             "important", "needs_revision", "revision_date",
-            "done", "completed_at", "created_at",
+            "review_count", "done", "completed_at", "created_at",
         ]
-        read_only_fields = ["completed_at", "created_at"]
+        read_only_fields = ["review_count", "completed_at", "created_at"]
 
     @transaction.atomic
     def create(self, validated_data):

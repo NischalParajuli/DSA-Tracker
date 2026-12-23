@@ -1,0 +1,4 @@
+<span class="row-inline" data-revision>
+  {% if item.revision_date %}<span class="revision-date{% if item.revision_due %} due{% endif %}">Revise {{ item.revision_date|date:"j M Y" }}</span>{% endif %}
+  {% if item.revision_due %}{% include "problems/_reviewed.html" %}{% endif %}
+</span>

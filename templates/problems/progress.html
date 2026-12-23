@@ -1,66 +1,93 @@
 {% extends "base.html" %}
 {% block title %}Progress · DSA Tracker{% endblock %}
 {% block content %}
-<h1>Progress</h1>
-
-<section class="card">
-  <h2>Overall</h2>
-  <p>{{ topic_progress.done }} of {{ topic_progress.total }} topics completed ({{ topic_progress.percent }}%)</p>
-  <progress max="100" value="{{ topic_progress.percent }}"></progress>
-  <p>{{ question_progress.done }} of {{ question_progress.total }} questions solved ({{ question_progress.percent }}%)</p>
-  <progress max="100" value="{{ question_progress.percent }}"></progress>
-  <p><a href="{% url 'questions' %}?important=1">{{ important_count }} important question{{ important_count|pluralize }}</a> ·
-    <a href="{% url 'topics' %}?show=important">{{ important_topic_count }} important topic{{ important_topic_count|pluralize }}</a></p>
+<section class="card hero">
+  <div class="ring" style="--value: {{ question_progress.percent }}" role="img" aria-label="{{ question_progress.percent }}% of questions solved">
+    <span><strong>{{ question_progress.percent }}%</strong><small>solved</small></span>
+  </div>
+  <div class="grow">
+    <h1>Your progress, {{ user.username }}</h1>
+    <p>{{ message }}</p>
+    <p class="muted">{{ question_progress.done }} of {{ question_progress.total }} question{{ question_progress.total|pluralize }} solved · {{ topic_progress.done }} of {{ topic_progress.total }} topic{{ topic_progress.total|pluralize }} completed</p>
+    <div class="row">
+      <a href="{% url 'questions' %}?status=unsolved">Pick up where you left off →</a>
+    </div>
+  </div>
 </section>
 
 <section class="card">
-  <h2>By difficulty</h2>
+  <div class="section-head">
+    <h2>This week</h2>
+    <span class="muted">{{ week_total }} solved</span>
+  </div>
+  <ol class="week">
+    {% for day in week %}
+    <li class="{% if day.count %}active{% endif %}{% if day.today %} today{% endif %}">
+      <span class="dot" title="{{ day.count }} solved on {{ day.date|date:'j M' }}">{% if day.count %}{{ day.count }}{% endif %}</span>
+      <small>{% if day.today %}Today{% else %}{{ day.date|date:"D" }}{% endif %}</small>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+
+<div class="tiles">
   {% for label, stats in difficulties %}
-  <p>{{ label }}: {{ stats.done }} of {{ stats.total }}</p>
-  <progress max="100" value="{{ stats.percent }}"></progress>
+  <section class="card tile">
+    <span class="badge {{ label|lower }}">{{ label }}</span>
+    <p class="big">{{ stats.done }}<span class="muted"> / {{ stats.total }}</span></p>
+    <progress class="{{ label|lower }}-bar" max="100" value="{{ stats.percent }}" aria-label="{{ label }} questions solved"></progress>
+  </section>
   {% endfor %}
-</section>
+</div>
 
 <section class="card">
-  <h2>By topic</h2>
-  {% for topic in topics %}
-  <p><a href="{% url 'topic_detail' topic.pk %}">{{ topic.name }}</a>: {{ topic.solved_count }} of {{ topic.question_count }} solved{% if topic.done %} · completed{% endif %}</p>
-  <progress max="{{ topic.question_count|default:1 }}" value="{{ topic.solved_count }}"></progress>
-  {% empty %}
-  <p class="muted">No topics yet.</p>
-  {% endfor %}
-</section>
-
-<section class="card">
-  <h2>Revision</h2>
-  <h3>Due now</h3>
-  <ul>
-    {% for item in due %}
-    <li><a href="{{ item.get_absolute_url }}">{{ item }}</a> <span class="revision-date due">{{ item.revision_date|date:"j M Y" }}</span></li>
-    {% empty %}<li class="muted">Nothing due.</li>{% endfor %}
-  </ul>
-  <h3>Upcoming</h3>
-  <ul>
-    {% for item in upcoming %}
-    <li><a href="{{ item.get_absolute_url }}">{{ item }}</a> <span class="muted">{{ item.revision_date|date:"j M Y" }}</span></li>
-    {% empty %}<li class="muted">Nothing scheduled.</li>{% endfor %}
-  </ul>
-  {% if undated %}
-  <h3>Marked, no date yet</h3>
-  <ul>
-    {% for item in undated %}
-    <li><a href="{{ item.get_absolute_url }}">{{ item }}</a></li>
+  <div class="section-head">
+    <h2>Topics</h2>
+    {% if important_topic_count %}<a href="{% url 'topics' %}?show=important">★ {{ important_topic_count }} important</a>{% endif %}
+  </div>
+  <ul class="rows">
+    {% for topic in topics %}
+    <li>
+      <a class="title" href="{% url 'topic_detail' topic.pk %}">{{ topic.name }}{% if topic.mine.done %} <span class="done-mark" title="Completed">✓</span>{% endif %}</a>
+      <progress max="{{ topic.question_count|default:1 }}" value="{{ topic.solved_count }}" aria-label="{{ topic.name }}"></progress>
+      <span class="muted">{% if topic.question_count %}{{ topic.solved_count }} of {{ topic.question_count }}{% else %}No questions yet{% endif %}</span>
+    </li>
+    {% empty %}
+    <li class="muted">No topics yet.</li>
     {% endfor %}
   </ul>
-  {% endif %}
 </section>
 
-<section class="card">
-  <h2>Recently solved</h2>
-  <ul>
-    {% for question in recent %}
-    <li><a href="{% url 'question_detail' question.pk %}">{{ question.title }}</a> <span class="muted">{{ question.completed_at|date:"j M Y" }}</span></li>
-    {% empty %}<li class="muted">Nothing solved yet.</li>{% endfor %}
-  </ul>
-</section>
+<div class="columns">
+  <section class="card">
+    <h2>Worth another look</h2>
+    {% if due or upcoming or undated %}
+    <ul class="rows compact">
+      {% for item in due %}
+      <li><a class="title" href="{{ item.get_absolute_url }}">{{ item }}</a><span class="revision-date due">Due {{ item.revision_date|date:"j M" }}</span></li>
+      {% endfor %}
+      {% for item in upcoming %}
+      <li><a class="title" href="{{ item.get_absolute_url }}">{{ item }}</a><span class="muted">{{ item.revision_date|date:"j M" }}</span></li>
+      {% endfor %}
+      {% for item in undated %}
+      <li><a class="title" href="{{ item.get_absolute_url }}">{{ item }}</a><span class="muted">No date yet</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">Nothing to revise. Tap ↻ Revise on anything you'd like to come back to.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Recent wins</h2>
+    <ul class="rows compact">
+      {% for question in recent %}
+      <li><a class="title" href="{% url 'question_detail' question.pk %}">{{ question.title }}</a><span class="muted">{% if question.completed_at|timesince == "0 minutes" %}Just now{% else %}{{ question.completed_at|timesince }} ago{% endif %}</span></li>
+      {% empty %}
+      <li class="muted">Your solved questions will show up here.</li>
+      {% endfor %}
+    </ul>
+    {% if important_count %}<p><a href="{% url 'questions' %}?important=1">★ {{ important_count }} important question{{ important_count|pluralize }}</a></p>{% endif %}
+  </section>
+</div>
 {% endblock %}

@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}DSA Tracker{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  <link rel="stylesheet" href="{% static 'css/code.css' %}">
   <script src="{% static 'js/app.js' %}" defer></script>
 </head>
 <body>
@@ -31,15 +32,19 @@
     {% if user.is_authenticated %}
     {% with page=request.resolver_match.url_name %}
     <nav class="sidebar" aria-label="Main">
+      <a href="{% url 'today' %}"{% if page == 'today' %} aria-current="page"{% endif %}><span aria-hidden="true">↻</span>Today</a>
       <a href="{% url 'topics' %}"{% if page == 'topics' or page == 'topic_detail' or page == 'edit_topic' %} aria-current="page"{% endif %}><span aria-hidden="true">▤</span>Topics</a>
       <a href="{% url 'questions' %}"{% if page == 'questions' or page == 'question_detail' or page == 'edit_question' %} aria-current="page"{% endif %}><span aria-hidden="true">?</span>Questions</a>
       <a href="{% url 'progress' %}"{% if page == 'progress' %} aria-current="page"{% endif %}><span aria-hidden="true">◔</span>Progress</a>
       <hr>
+      <a href="{% url 'import' %}"{% if page == 'import' %} aria-current="page"{% endif %}><span aria-hidden="true">⇪</span>Import</a>
       <a href="{% url 'docs' %}"><span aria-hidden="true">{ }</span>API docs</a>
     </nav>
     {% endwith %}
     {% endif %}
-    <main>{% block content %}{% endblock %}</main>
+    <main>
+      {% for message in messages %}<p class="card notice {{ message.tags }}" role="status">{{ message }}</p>{% endfor %}
+      {% block content %}{% endblock %}</main>
   </div>
 </body>
 </html>

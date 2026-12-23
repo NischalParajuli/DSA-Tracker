@@ -15,7 +15,7 @@
     </span>
     <div class="row">
       {% for tag in question.tags.all %}<a class="tag" href="{% url 'questions' %}?tag={{ tag.name|urlencode }}">#{{ tag.name }}</a>{% endfor %}
-      {% if question.revision_date %}<span class="revision-date{% if question.revision_due %} due{% endif %}">Revise {{ question.revision_date|date:"j M Y" }}</span>{% endif %}
+      {% include "problems/_revision.html" with item=question %}
     </div>
     <div class="row">
       {% url 'toggle_question' question.pk as toggle_url %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Import · DSA Tracker{% endblock %}
+{% block content %}
+<h1>Add in bulk</h1>
+
+{% if user.is_staff %}
+<section class="card">
+  <h2>Common topics</h2>
+  <p class="muted">{{ common|join:", " }}.</p>
+  <p class="muted">Topics you already have are left as they are.</p>
+  <form method="post">
+    {% csrf_token %}
+    <button name="action" value="topics">Add these topics</button>
+  </form>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Questions from a CSV file</h2>
+  <p>Only <code>title</code> is required. Separate several topics or tags with semicolons. Titles you already have are skipped.{% if not user.is_staff %} Topics must be ones that already exist.{% endif %}</p>
+  <pre class="highlight">title,difficulty,topics,tags,url,notes
+Two Sum,easy,Arrays;Hashing,blind75,https://leetcode.com/problems/two-sum/,Use a dictionary</pre>
+  <form method="post" enctype="multipart/form-data" class="inline">
+    {% csrf_token %}
+    <input type="file" name="file" accept=".csv,text/csv" required aria-label="CSV file">
+    <button name="action" value="csv">Import questions</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Today · DSA Tracker{% endblock %}
+{% block content %}
+<h1>Today</h1>
+<p class="muted">Try each one again from memory, then press Reviewed. It comes back after 3, 7 and then 21 days.</p>
+<ul class="list">
+  {% for item, kind in due %}
+  <li class="card">
+    <div class="grow">
+      <a class="title" href="{{ item.get_absolute_url }}">{{ item }}</a>
+      <span class="muted">{{ kind }} · {% if item.revision_date %}due {{ item.revision_date|date:"j M" }}{% else %}no date yet{% endif %}</span>
+    </div>
+    {% include "problems/_reviewed.html" %}
+  </li>
+  {% empty %}
+  <li class="card muted">Nothing to revise today. Press ↻ Revise on a topic or question and it will show up here the next day.</li>
+  {% endfor %}
+</ul>
+{% if next_up %}
+<p class="muted">Next up: <a href="{{ next_up.get_absolute_url }}">{{ next_up }}</a> on {{ next_up.revision_date|date:"j M" }}.</p>
+{% endif %}
+{% endblock %}

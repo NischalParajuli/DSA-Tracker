@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load markup %}
 {% block title %}{{ question.title }} · DSA Tracker{% endblock %}
 {% block content %}
 <p><a href="{% url 'questions' %}">← All questions</a></p>
@@ -9,15 +10,22 @@
 {% if question.notes %}
 <section class="card">
   <h2>Notes</h2>
-  <div class="material">{{ question.notes }}</div>
+  <div class="markdown">{{ question.notes|markdown }}</div>
 </section>
 {% endif %}
 
-<form method="post" class="card" data-unsaved>
-  {% csrf_token %}
-  <h2><label for="{{ form.answer.id_for_label }}">Your answer</label></h2>
-  {{ form.answer }}
-  {{ form.answer.errors }}
-  <button>Save answer</button>
-</form>
+<section class="card">
+  <h2>Your answer</h2>
+  {% if question.answer %}<div class="markdown">{{ question.answer|markdown }}</div>{% endif %}
+  <details{% if not question.answer or form.errors %} open{% endif %}>
+    <summary>{% if question.answer %}Edit answer{% else %}Write your answer{% endif %}</summary>
+    <form method="post" data-unsaved>
+      {% csrf_token %}
+      <p class="muted">Markdown works. Put code between <code>```python</code> and <code>```</code> lines.</p>
+      {{ form.answer }}
+      {{ form.answer.errors }}
+      <button>Save answer</button>
+    </form>
+  </details>
+</section>
 {% endblock %}

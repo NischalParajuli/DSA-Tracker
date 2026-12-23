@@ -1,6 +1,6 @@
 from django import forms
 
-from .models import Question, Tag, Topic, clean_tag_names
+from .models import Question, Tag, Topic, TopicProgress, clean_tag_names
 
 
 DATE_INPUT = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
@@ -17,26 +17,27 @@ class RevisionRulesMixin:
         return data
 
 
-class TopicForm(RevisionRulesMixin, forms.ModelForm):
+class TopicForm(forms.ModelForm):
     class Meta:
         model = Topic
-        fields = ["name", "description", "important", "needs_revision", "revision_date"]
+        fields = ["name", "description"]
         widgets = {
             "name": forms.TextInput(attrs={"placeholder": "e.g. Binary Search"}),
             "description": forms.Textarea(attrs={"rows": 12}),
-            "revision_date": DATE_INPUT,
         }
-
-    def __init__(self, *args, user, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.instance.user = user
 
     def clean_name(self):
         name = self.cleaned_data["name"]
-        others = Topic.objects.filter(user=self.instance.user).exclude(pk=self.instance.pk)
-        if others.filter(name__iexact=name).exists():
-            raise forms.ValidationError("You already have this topic.")
+        if Topic.objects.exclude(pk=self.instance.pk).filter(name__iexact=name).exists():
+            raise forms.ValidationError("This topic already exists.")
         return name
+
+
+class TopicRevisionForm(forms.ModelForm):
+    class Meta:
+        model = TopicProgress
+        fields = ["revision_date"]
+        widgets = {"revision_date": DATE_INPUT}
 
 
 class DescriptionForm(forms.ModelForm):
@@ -83,8 +84,7 @@ class QuestionForm(RevisionRulesMixin, forms.ModelForm):
     def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
         self.instance.user = user
-        # Only offer (and accept) the current user's own topics.
-        self.fields["topics"].queryset = Topic.objects.filter(user=user)
+        self.fields["topics"].queryset = Topic.objects.all()
         if self.instance.pk:
             self.initial["tags"] = ", ".join(tag.name for tag in self.instance.tags.all())
 
