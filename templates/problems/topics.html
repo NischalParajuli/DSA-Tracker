@@ -11,13 +11,13 @@
   {{ form.name.errors }}
 </form>
 
-<nav class="row" aria-label="Show topics">
+<nav class="chips" aria-label="Show topics">
   <a href="{% url 'topics' %}"{% if not show %} aria-current="page"{% endif %}>All</a>
   <a href="?show=important"{% if show == "important" %} aria-current="page"{% endif %}>Important</a>
   <a href="?show=revision"{% if show == "revision" %} aria-current="page"{% endif %}>To revise</a>
 </nav>
 
-<ul class="list">
+<ul class="list grid">
   {% for topic in topics %}
   <li data-item class="card{% if topic.done %} done{% endif %}">
     <form method="post" action="{% url 'toggle_topic' topic.pk %}" data-toggle="done">

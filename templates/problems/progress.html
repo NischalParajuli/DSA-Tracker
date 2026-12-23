@@ -9,8 +9,8 @@
   <progress max="100" value="{{ topic_progress.percent }}"></progress>
   <p>{{ question_progress.done }} of {{ question_progress.total }} questions solved ({{ question_progress.percent }}%)</p>
   <progress max="100" value="{{ question_progress.percent }}"></progress>
-  <p><a href="{% url 'questions' %}?important=1">{{ important_count }} important questions</a> ·
-    <a href="{% url 'topics' %}?show=important">{{ important_topic_count }} important topics</a></p>
+  <p><a href="{% url 'questions' %}?important=1">{{ important_count }} important question{{ important_count|pluralize }}</a> ·
+    <a href="{% url 'topics' %}?show=important">{{ important_topic_count }} important topic{{ important_topic_count|pluralize }}</a></p>
 </section>
 
 <section class="card">

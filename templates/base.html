@@ -9,22 +9,37 @@
   <script src="{% static 'js/app.js' %}" defer></script>
 </head>
 <body>
-  <header>
-    <a class="brand" href="{% url 'topics' %}">DSA Tracker</a>
+  <header class="topbar">
+    <a class="brand" href="{% url 'topics' %}"><span class="logo" aria-hidden="true">&lt;/&gt;</span>DSA Tracker</a>
     {% if user.is_authenticated %}
-    <nav>
-      <a href="{% url 'topics' %}">Topics</a>
-      <a href="{% url 'questions' %}">Questions</a>
-      <a href="{% url 'progress' %}">Progress</a>
-      <a href="{% url 'docs' %}">API docs</a>
-      <span class="muted">{{ user.username }}</span>
+    <form class="search" method="get" action="{% url 'questions' %}" role="search">
+      <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Search questions" aria-label="Search questions">
+      <button>Search</button>
+    </form>
+    <div class="account">
+      <span class="avatar" aria-hidden="true">{{ user.username|first|upper }}</span>
+      <span class="username">{{ user.username }}</span>
       <form method="post" action="{% url 'logout' %}">
         {% csrf_token %}
-        <button class="link">Log out</button>
+        <button class="secondary">Log out</button>
       </form>
-    </nav>
+    </div>
     {% endif %}
   </header>
-  <main>{% block content %}{% endblock %}</main>
+
+  <div class="{% if user.is_authenticated %}layout{% endif %}">
+    {% if user.is_authenticated %}
+    {% with page=request.resolver_match.url_name %}
+    <nav class="sidebar" aria-label="Main">
+      <a href="{% url 'topics' %}"{% if page == 'topics' or page == 'topic_detail' or page == 'edit_topic' %} aria-current="page"{% endif %}><span aria-hidden="true">▤</span>Topics</a>
+      <a href="{% url 'questions' %}"{% if page == 'questions' or page == 'question_detail' or page == 'edit_question' %} aria-current="page"{% endif %}><span aria-hidden="true">?</span>Questions</a>
+      <a href="{% url 'progress' %}"{% if page == 'progress' %} aria-current="page"{% endif %}><span aria-hidden="true">◔</span>Progress</a>
+      <hr>
+      <a href="{% url 'docs' %}"><span aria-hidden="true">{ }</span>API docs</a>
+    </nav>
+    {% endwith %}
+    {% endif %}
+    <main>{% block content %}{% endblock %}</main>
+  </div>
 </body>
 </html>
