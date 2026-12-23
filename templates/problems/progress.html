@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Progress · DSA Tracker{% endblock %}
+{% block content %}
+<h1>Progress</h1>
+
+<section class="card">
+  <h2>Overall</h2>
+  <p>{{ topic_progress.done }} of {{ topic_progress.total }} topics completed ({{ topic_progress.percent }}%)</p>
+  <progress max="100" value="{{ topic_progress.percent }}"></progress>
+  <p>{{ question_progress.done }} of {{ question_progress.total }} questions solved ({{ question_progress.percent }}%)</p>
+  <progress max="100" value="{{ question_progress.percent }}"></progress>
+  <p><a href="{% url 'questions' %}?important=1">{{ important_count }} important questions</a> ·
+    <a href="{% url 'topics' %}?show=important">{{ important_topic_count }} important topics</a></p>
+</section>
+
+<section class="card">
+  <h2>By difficulty</h2>
+  {% for label, stats in difficulties %}
+  <p>{{ label }}: {{ stats.done }} of {{ stats.total }}</p>
+  <progress max="100" value="{{ stats.percent }}"></progress>
+  {% endfor %}
+</section>
+
+<section class="card">
+  <h2>By topic</h2>
+  {% for topic in topics %}
+  <p><a href="{% url 'topic_detail' topic.pk %}">{{ topic.name }}</a>: {{ topic.solved_count }} of {{ topic.question_count }} solved{% if topic.done %} · completed{% endif %}</p>
+  <progress max="{{ topic.question_count|default:1 }}" value="{{ topic.solved_count }}"></progress>
+  {% empty %}
+  <p class="muted">No topics yet.</p>
+  {% endfor %}
+</section>
+
+<section class="card">
+  <h2>Revision</h2>
+  <h3>Due now</h3>
+  <ul>
+    {% for item in due %}
+    <li><a href="{{ item.get_absolute_url }}">{{ item }}</a> <span class="revision-date due">{{ item.revision_date|date:"j M Y" }}</span></li>
+    {% empty %}<li class="muted">Nothing due.</li>{% endfor %}
+  </ul>
+  <h3>Upcoming</h3>
+  <ul>
+    {% for item in upcoming %}
+    <li><a href="{{ item.get_absolute_url }}">{{ item }}</a> <span class="muted">{{ item.revision_date|date:"j M Y" }}</span></li>
+    {% empty %}<li class="muted">Nothing scheduled.</li>{% endfor %}
+  </ul>
+  {% if undated %}
+  <h3>Marked, no date yet</h3>
+  <ul>
+    {% for item in undated %}
+    <li><a href="{{ item.get_absolute_url }}">{{ item }}</a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Recently solved</h2>
+  <ul>
+    {% for question in recent %}
+    <li><a href="{% url 'question_detail' question.pk %}">{{ question.title }}</a> <span class="muted">{{ question.completed_at|date:"j M Y" }}</span></li>
+    {% empty %}<li class="muted">Nothing solved yet.</li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}

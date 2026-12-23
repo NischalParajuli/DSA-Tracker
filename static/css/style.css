@@ -54,3 +54,18 @@ button.check[aria-pressed="true"]::after { content: "✓"; display: block; line-
 progress { width: 100%; height: 10px; accent-color: var(--accent); }
 .progress { margin-bottom: 16px; }
 .progress p { margin: 0 0 4px; }
+
+h2 { font-size: 1.1rem; margin-top: 0; }
+input[type="search"] { flex: 1 1 100%; }
+input[type="checkbox"] { width: auto; }
+.card p input[type="checkbox"], .card div input[type="checkbox"] { display: inline; width: auto; margin-right: 6px; }
+textarea { width: 100%; resize: vertical; margin-bottom: 8px; }
+textarea.code, .material { font: 14px/1.5 ui-monospace, Consolas, monospace; }
+.material { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 12px; }
+nav a[aria-current] { font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; }
+.tag { font-size: 0.85rem; text-decoration: none; }
+button.flag { padding: 2px 10px; font-size: 0.85rem; background: var(--card); color: var(--muted); border: 1px solid var(--border); }
+button.flag[aria-pressed="true"] { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
+.revision-date { font-size: 0.85rem; color: var(--muted); }
+.revision-date.due { color: var(--danger); font-weight: 600; }

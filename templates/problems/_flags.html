@@ -1,0 +1,12 @@
+<form method="post" action="{{ toggle_url }}" data-toggle="important">
+  {% csrf_token %}
+  <input type="hidden" name="field" value="important">
+  <input type="hidden" name="value" value="{{ item.important|yesno:'false,true' }}">
+  <button class="flag" aria-pressed="{{ item.important|yesno:'true,false' }}">★ Important</button>
+</form>
+<form method="post" action="{{ toggle_url }}" data-toggle="needs_revision">
+  {% csrf_token %}
+  <input type="hidden" name="field" value="needs_revision">
+  <input type="hidden" name="value" value="{{ item.needs_revision|yesno:'false,true' }}">
+  <button class="flag" aria-pressed="{{ item.needs_revision|yesno:'true,false' }}">↻ Revise</button>
+</form>

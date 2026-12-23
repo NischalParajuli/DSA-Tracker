@@ -6,6 +6,9 @@ from . import views
 urlpatterns = [
     path("", views.topics, name="topics"),
     path("questions/", views.questions, name="questions"),
+    path("progress/", views.progress_report, name="progress"),
+    path("topics/<int:pk>/", views.topic_detail, name="topic_detail"),
+    path("questions/<int:pk>/", views.question_detail, name="question_detail"),
     path("topics/<int:pk>/toggle/", views.toggle, {"kind": "topic"}, name="toggle_topic"),
     path("topics/<int:pk>/edit/", views.edit, {"kind": "topic"}, name="edit_topic"),
     path("topics/<int:pk>/delete/", views.delete, {"kind": "topic"}, name="delete_topic"),

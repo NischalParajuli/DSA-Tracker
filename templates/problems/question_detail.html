@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ question.title }} · DSA Tracker{% endblock %}
+{% block content %}
+<p><a href="{% url 'questions' %}">← All questions</a></p>
+<ul class="list">
+  {% include "problems/_question.html" %}
+</ul>
+
+{% if question.notes %}
+<section class="card">
+  <h2>Notes</h2>
+  <div class="material">{{ question.notes }}</div>
+</section>
+{% endif %}
+
+<form method="post" class="card" data-unsaved>
+  {% csrf_token %}
+  <h2><label for="{{ form.answer.id_for_label }}">Your answer</label></h2>
+  {{ form.answer }}
+  {{ form.answer.errors }}
+  <button>Save answer</button>
+</form>
+{% endblock %}

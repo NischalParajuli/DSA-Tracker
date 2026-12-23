@@ -3,11 +3,11 @@
 {% block content %}
 <section class="card">
   <h1>Edit {{ kind }}</h1>
-  <form method="post">
+  <form method="post" data-unsaved>
     {% csrf_token %}
     {{ form.as_p }}
     <button>Save</button>
-    <a href="{% if kind == 'topic' %}{% url 'topics' %}{% else %}{% url 'questions' %}{% endif %}">Cancel</a>
+    <a href="{% if kind == 'topic' %}{% url 'topic_detail' item.pk %}{% else %}{% url 'question_detail' item.pk %}{% endif %}">Cancel</a>
   </form>
 </section>
 {% endblock %}

@@ -11,11 +11,17 @@ document.querySelectorAll("form[data-toggle]").forEach((form) => {
         headers: { "X-Requested-With": "fetch" },
       });
       if (!response.ok || response.redirected) throw new Error("Save failed");
-      const { done } = await response.json();
-      button.setAttribute("aria-pressed", done);
-      form.elements.done.value = !done;
-      form.closest("li").classList.toggle("done", done);
-      updateProgress(done ? 1 : -1);
+      const { value } = await response.json();
+      button.setAttribute("aria-pressed", value);
+      form.elements.value.value = !value;
+      const item = form.closest("[data-item]");
+      if (form.dataset.toggle === "done") {
+        item.classList.toggle("done", value);
+        updateProgress(value ? 1 : -1);
+      } else if (form.dataset.toggle === "needs_revision" && !value) {
+        // Unmarking also clears the date on the server.
+        item.querySelector(".revision-date")?.remove();
+      }
     } catch {
       // Session expired or server unreachable: reload to show the real state.
       window.location.reload();
@@ -43,6 +49,12 @@ document.querySelectorAll("form[data-confirm]").forEach((form) => {
   });
 });
 
-document.querySelectorAll("[data-autosubmit]").forEach((field) => {
-  field.addEventListener("change", () => field.form.submit());
+// Warn before leaving a page with typed but unsaved text.
+let unsaved = false;
+document.querySelectorAll("form[data-unsaved]").forEach((form) => {
+  form.addEventListener("input", () => { unsaved = true; });
+  form.addEventListener("submit", () => { unsaved = false; });
+});
+window.addEventListener("beforeunload", (event) => {
+  if (unsaved) event.preventDefault();
 });

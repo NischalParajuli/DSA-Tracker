@@ -1,0 +1,30 @@
+<li data-item class="card{% if question.done %} done{% endif %}">
+  <form method="post" action="{% url 'toggle_question' question.pk %}" data-toggle="done">
+    {% csrf_token %}
+    <input type="hidden" name="field" value="done">
+    <input type="hidden" name="value" value="{{ question.done|yesno:'false,true' }}">
+    <button class="check" aria-pressed="{{ question.done|yesno:'true,false' }}" aria-label="Solved: {{ question.title }}"></button>
+  </form>
+  <div class="grow">
+    <a class="title" href="{% url 'question_detail' question.pk %}">{{ question.title }}</a>
+    <span class="muted">
+      <span class="badge {{ question.difficulty }}">{{ question.get_difficulty_display }}</span>
+      {% for topic in question.topics.all %}<a href="{% url 'topic_detail' topic.pk %}">{{ topic.name }}</a>{% if not forloop.last %}, {% endif %}{% empty %}No topic{% endfor %}
+      {% if question.url %}· <a href="{{ question.url }}" target="_blank" rel="noopener noreferrer">Open problem ↗</a>{% endif %}
+      {% if question.answer %}· Answered{% endif %}
+    </span>
+    <div class="row">
+      {% for tag in question.tags.all %}<a class="tag" href="{% url 'questions' %}?tag={{ tag.name|urlencode }}">#{{ tag.name }}</a>{% endfor %}
+      {% if question.revision_date %}<span class="revision-date{% if question.revision_due %} due{% endif %}">Revise {{ question.revision_date|date:"j M Y" }}</span>{% endif %}
+    </div>
+    <div class="row">
+      {% url 'toggle_question' question.pk as toggle_url %}
+      {% include "problems/_flags.html" with item=question %}
+      <a href="{% url 'edit_question' question.pk %}">Edit</a>
+      <form method="post" action="{% url 'delete_question' question.pk %}" data-confirm="Delete this question?">
+        {% csrf_token %}
+        <button class="link danger">Delete</button>
+      </form>
+    </div>
+  </div>
+</li>

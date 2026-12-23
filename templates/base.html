@@ -15,6 +15,7 @@
     <nav>
       <a href="{% url 'topics' %}">Topics</a>
       <a href="{% url 'questions' %}">Questions</a>
+      <a href="{% url 'progress' %}">Progress</a>
       <a href="{% url 'docs' %}">API docs</a>
       <span class="muted">{{ user.username }}</span>
       <form method="post" action="{% url 'logout' %}">
